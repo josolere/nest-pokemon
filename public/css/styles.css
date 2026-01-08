@@ -1,0 +1,9 @@
+html, body {
+    padding: 20px;
+    background-color: rgb(123, 119, 119);
+}
+
+h1 {
+    font-size: 20px;
+    color: rgb(144, 182, 231);
+}
