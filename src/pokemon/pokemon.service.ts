@@ -11,27 +11,42 @@ import { UpdatePokemonDto } from './dto/update-pokemon.dto';
 import { Pokemon } from './entities/pokemon.entity';
 import { isValidObjectId, Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
+import { PaginationDto } from 'src/common/dto/pagination.dto';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class PokemonService {
+  private defaultLimit: number;
   constructor(
     @InjectModel(Pokemon.name)
     private readonly pokemonModel: Model<Pokemon>,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.defaultLimit = configService.get<number>('defaultLimit') || 0;
+  }
 
-  async create(createPokemonDto: CreatePokemonDto) {
-    createPokemonDto.name = createPokemonDto.name.toLocaleLowerCase();
-
+  async create(createPokemonDto: CreatePokemonDto | CreatePokemonDto[]) {
     try {
-      const pokemon = await this.pokemonModel.create(createPokemonDto);
+      if (!Array.isArray(createPokemonDto)) {
+        createPokemonDto.name = createPokemonDto.name.toLocaleLowerCase();
+        const pokemon = await this.pokemonModel.create(createPokemonDto);
+        return pokemon;
+      }
+      const pokemon = await this.pokemonModel.insertMany(createPokemonDto);
       return pokemon;
     } catch (error) {
       this.handleExceptions(error);
     }
   }
 
-  async findAll() {
-    return await this.pokemonModel.find();
+  async findAll(paginationDto: PaginationDto) {
+    const { limit = this.defaultLimit, offset = 1 } = paginationDto;
+    return await this.pokemonModel
+      .find()
+      .limit(limit)
+      .skip((offset - 1) * limit)
+      .sort({ no: 1 })
+      .select('-__v');
   }
 
   async findOne(term: string) {
